@@ -203,6 +203,8 @@ ul{list-style:none;margin:0;padding:0}
 .camflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:no-preference){.camflash.on{animation:camf .25s ease-out}}
 @keyframes camf{from{opacity:.7}to{opacity:0}}
+.toast{width:max-content}
+.toast .undo{margin-left:14px;background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px 4px;min-height:40px}
 </style>
 </head>
 <body>
@@ -448,6 +450,7 @@ function normItem(o) {
 
 /* ---------- state ---------- */
 var state = null, who = "Someone", connected = true, pending = 0, syncErr = false, seeding = false;
+var undoStack = [];
 var tab = "up", q = "", cat = "All", amts = {}, confirmReset = false, sheet = null, toastTimer = null;
 var unsubs = [];
 
@@ -467,11 +470,17 @@ function needsMove(it) { return it.alert && it.deep > 0 && it.up <= it.thr; }
 function suggested(it) { return Math.min(it.deep, Math.max(1, it.thr + 1 - it.up)); }
 function find(id) { return state.items.filter(function (i) { return i.id === id; })[0]; }
 
-function say(m) {
+function say(m, canUndo) {
   var t = $("toast");
-  t.textContent = m; t.hidden = false;
+  t.textContent = m;
+  if (canUndo && undoStack.length) {
+    var b = document.createElement("button");
+    b.className = "undo"; b.setAttribute("data-a", "undo"); b.textContent = "Undo";
+    t.appendChild(b);
+  }
+  t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  toastTimer = setTimeout(function () { t.hidden = true; }, canUndo ? 7000 : 3200);
 }
 
 /* ---------- firebase ---------- */
@@ -518,48 +527,103 @@ function startListening() {
 function stopListening() { unsubs.forEach(function (u) { u(); }); unsubs = []; state = null; }
 
 /* ---------- actions ---------- */
-function adjust(id, loc, d) {
+/* ---------- undo ----------
+   Every change records how to reverse itself as a small adjustment (not a snapshot),
+   so undoing never wipes out something the other person changed in the meantime. */
+function clonePlain(o) { return JSON.parse(JSON.stringify(o)); }
+function byId(c, id) { return c.items.filter(function (i) { return i.id === id; })[0]; }
+function byName(c, n) { n = String(n).toLowerCase(); return c.items.filter(function (i) { return i.name.toLowerCase() === n; })[0]; }
+
+function adjLabel(d) { return (d.d < 0 ? "Used " : "Added ") + Math.abs(d.d) + " " + d.name + " (" + where(d.loc) + ")"; }
+function adjUndo(d) {
+  return function (c) {
+    var x = byId(c, d.id); if (!x) return;
+    var pk = d.loc === "up" ? "upP" : "deepP";
+    x[d.loc] = Math.max(0, x[d.loc] - d.d);
+    if (d.d < 0 && d.beforeP && x[d.loc] > 0) x[pk] = true;
+    if (x[d.loc] === 0) x[pk] = false;
+  };
+}
+function pushUndo(label, run, key, data) {
+  undoStack.push({ label: label, run: run, key: key || null, data: data || null, t: Date.now() });
+  if (undoStack.length > 25) undoStack.shift();
+}
+function undoLast() {
+  var e = undoStack.pop();
+  if (!e) { say("Nothing to undo."); return; }
+  mutate(function (c) { e.run(c); addLog(c, "Undid: " + e.label); });
+  say("Undid: " + e.label);
+}
+function undoSection() {
+  var top = undoStack[undoStack.length - 1];
+  return '<section class="sec"><h2>Undo</h2><div class="card panel"><p>' +
+    (top ? "Last change on this device: " + esc(top.label) : "Nothing to undo yet. Changes you make on this device show up here.") +
+    '</p><div class="actions"><button class="btn ghost" data-a="undo"' + (top ? "" : " disabled") + ">Undo last change</button></div></div></section>";
+}
+
+function adjust(id, loc, d, msg) {
   var it = find(id); if (!it) return;
+  var pk = loc === "up" ? "upP" : "deepP";
   var afterUp = loc === "up" ? it.up + d : it.up;
+  var actual = d < 0 ? -Math.min(-d, it[loc]) : d;
   mutate(function (c) {
-    var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    var x = byId(c, id); if (!x) return;
     x[loc] = Math.max(0, x[loc] + d);
-    if (x[loc] === 0) x[loc === "up" ? "upP" : "deepP"] = false;
+    if (x[loc] === 0) x[pk] = false;
     addLog(c, (d < 0 ? "Used " : "Added ") + Math.abs(d) + " " + x.name + " (" + where(loc) + ")");
   });
-  if (d < 0 && loc === "up" && it.alert && it.deep > 0 && afterUp <= it.thr) {
-    say("Low upstairs: " + it.name + ". " + it.deep + " in the deep freezer. Added to Move up.");
-  } else if (d < 0 && loc === "up" && afterUp <= 0) {
-    say(it.name + " is out upstairs.");
+  var key = "adj:" + id + ":" + loc;
+  if (actual !== 0) {
+    var data = { id: id, loc: loc, d: actual, beforeP: !!it[pk], name: it.name };
+    var top = undoStack[undoStack.length - 1];
+    if (top && top.key === key && Date.now() - top.t < 7000) {   // taps in a row on the same item become one undo
+      top.data.d += actual; top.t = Date.now();
+      if (top.data.d === 0) undoStack.pop();
+      else { top.label = adjLabel(top.data); top.run = adjUndo(top.data); }
+    } else pushUndo(adjLabel(data), adjUndo(data), key, data);
   }
+  var tp = undoStack[undoStack.length - 1];
+  var text = msg || (tp && tp.key === key ? tp.label : (d < 0 ? "Used " : "Added ") + Math.abs(d) + " " + it.name);
+  if (d < 0 && loc === "up" && it.alert && it.deep > 0 && afterUp <= it.thr) text += ". Low upstairs: " + it.deep + " in the deep freezer, added to Move up.";
+  else if (d < 0 && loc === "up" && afterUp <= 0) text += ". Out upstairs.";
+  say(text, true);
 }
 
 function useOne(id) {
   var it = find(id); if (!it) return;
-  if (it.up > 0) { adjust(id, "up", -1); say("Used 1 " + it.name + " from upstairs"); }
-  else if (it.deep > 0) { adjust(id, "deep", -1); say("Upstairs is out. Take 1 " + it.name + " from the deep freezer."); }
+  if (it.up > 0) adjust(id, "up", -1, "Used 1 " + it.name + " from upstairs");
+  else if (it.deep > 0) adjust(id, "deep", -1, "Upstairs is out. Take 1 " + it.name + " from the deep freezer");
 }
 
 function move(id, n) {
   var it = find(id); if (!it) return;
   var k = Math.min(n, it.deep); if (k < 1) return;
+  var beforeP = !!it.deepP;
   mutate(function (c) {
-    var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    var x = byId(c, id); if (!x) return;
     var m = Math.min(k, x.deep);
     x.deep -= m; x.up += m; x.alert = true;
     if (x.deep === 0) x.deepP = false;
     addLog(c, "Moved " + m + " " + x.name + " upstairs");
   });
   delete amts[id];
-  say("Moved " + k + " " + it.name + " upstairs");
+  var label = "Moved " + k + " " + it.name + " upstairs";
+  pushUndo(label, function (c) {
+    var x = byId(c, id); if (!x) return;
+    x.deep += k; x.up = Math.max(0, x.up - k);
+    if (beforeP && x.deep > 0) x.deepP = true;
+  });
+  say(label, true);
 }
 
 function moveAll() {
-  var list = state.items.filter(needsMove).map(function (it) { return { id: it.id, n: suggested(it) }; });
+  var list = state.items.filter(needsMove).map(function (it) {
+    return { id: it.id, n: suggested(it), m: Math.min(suggested(it), it.deep), beforeP: !!it.deepP };
+  });
   if (!list.length) return;
   mutate(function (c) {
     list.forEach(function (p) {
-      var x = c.items.filter(function (i) { return i.id === p.id; })[0]; if (!x) return;
+      var x = byId(c, p.id); if (!x) return;
       var m = Math.min(p.n, x.deep);
       x.deep -= m; x.up += m;
       if (x.deep === 0) x.deepP = false;
@@ -567,17 +631,30 @@ function moveAll() {
     });
   });
   amts = {};
-  say("Moved " + list.length + " item" + (list.length === 1 ? "" : "s") + " upstairs");
+  var label = "Moved " + list.length + " item" + (list.length === 1 ? "" : "s") + " upstairs";
+  pushUndo(label, function (c) {
+    list.forEach(function (p) {
+      var x = byId(c, p.id); if (!x) return;
+      x.deep += p.m; x.up = Math.max(0, x.up - p.m);
+      if (p.beforeP && x.deep > 0) x.deepP = true;
+    });
+  });
+  say(label, true);
 }
 
 function togglePartial(id, loc) {
+  var it = find(id); if (!it || it[loc] <= 0) return;
+  var key = loc === "up" ? "upP" : "deepP";
+  var prev = !!it[key];
   mutate(function (c) {
-    var x = c.items.filter(function (i) { return i.id === id; })[0];
+    var x = byId(c, id);
     if (!x || x[loc] <= 0) return;
-    var key = loc === "up" ? "upP" : "deepP";
     x[key] = !x[key];
     addLog(c, (x[key] ? "Marked opened: " : "Cleared opened: ") + x.name + " (" + where(loc) + ")");
   });
+  var label = (prev ? "Cleared opened: " : "Marked opened: ") + it.name;
+  pushUndo(label, function (c) { var x = byId(c, id); if (x) x[key] = prev; });
+  say(label, true);
 }
 
 function saveSheet() {
@@ -591,38 +668,63 @@ function saveSheet() {
   };
   if (sheet.mode === "add") {
     f.up = num(g("f-up").value); f.deep = num(g("f-deep").value);
+    var existed = state.items.some(function (i) { return i.name.toLowerCase() === f.name.toLowerCase(); });
     mutate(function (c) {
-      var same = c.items.filter(function (i) { return i.name.toLowerCase() === f.name.toLowerCase(); })[0];
+      var same = byName(c, f.name);
       if (same) { same.up += f.up; same.deep += f.deep; if (f.up > 0) same.alert = true; }
       else { c.items.push({ id: newId(), name: f.name, cat: f.cat, unit: f.unit, note: f.note, up: f.up, deep: f.deep,
         upP: false, deepP: false, thr: f.thr, alert: f.alert, food: f.food }); }
       addLog(c, "Added " + f.name + " (upstairs " + f.up + ", deep freezer " + f.deep + ")");
     });
+    pushUndo("Added " + f.name, function (c) {
+      var x = byName(c, f.name); if (!x) return;
+      if (!existed) c.items = c.items.filter(function (i) { return i !== x; });
+      else { x.up = Math.max(0, x.up - f.up); x.deep = Math.max(0, x.deep - f.deep); }
+    });
+    say("Added " + f.name, true);
   } else {
     var id = sheet.id;
+    var old = find(id);
     var upP = g("f-upP").checked, deepP = g("f-deepP").checked;
     mutate(function (c) {
-      var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+      var x = byId(c, id); if (!x) return;
       x.name = f.name; x.cat = f.cat; x.unit = f.unit; x.note = f.note; x.thr = f.thr; x.alert = f.alert; x.food = f.food;
       x.upP = x.up > 0 ? upP : false; x.deepP = x.deep > 0 ? deepP : false;
       addLog(c, "Edited " + f.name);
     });
+    if (old) {
+      var before = clonePlain(old);
+      pushUndo("Edited " + before.name, function (c) {
+        var x = byId(c, id); if (!x) return;
+        ["name", "cat", "unit", "note", "thr", "alert", "food", "upP", "deepP"].forEach(function (k) { x[k] = before[k]; });
+        if (x.up <= 0) x.upP = false;
+        if (x.deep <= 0) x.deepP = false;
+      });
+      say("Saved " + f.name, true);
+    }
   }
   closeSheet();
 }
 
 function deleteItem() {
   var id = sheet.id;
+  var it = find(id);
+  var snap = it ? clonePlain(it) : null;
   mutate(function (c) {
-    var x = c.items.filter(function (i) { return i.id === id; })[0];
+    var x = byId(c, id);
     if (x) addLog(c, "Deleted " + x.name);
     c.items = c.items.filter(function (i) { return i.id !== id; });
   });
+  if (snap) {
+    pushUndo("Deleted " + snap.name, function (c) { if (!byId(c, snap.id)) c.items.push(clonePlain(snap)); });
+    say("Deleted " + snap.name, true);
+  }
   closeSheet();
 }
 
 function resetAll() {
   var fresh = seedItems();
+  undoStack.length = 0;
   mutate(function (c) { c.items = fresh; addLog(c, "Reset to the starting list"); });
   confirmReset = false; render();
   say("List reset to the starting counts");
@@ -646,6 +748,7 @@ function importBackup(file) {
       var d = JSON.parse(rd.result);
       if (!d || !Array.isArray(d.items)) throw new Error("bad");
       var items = d.items.map(normItem);
+      undoStack.length = 0;
       mutate(function (c) { c.items = items; addLog(c, "Imported a backup (" + items.length + " items)"); });
       say("Backup imported");
     } catch (e) { say("That file is not a freezer list backup."); }
@@ -825,7 +928,7 @@ function renderList() {
 
   if (tab === "log") {
     var mode = themeMode();
-    var h = '<section class="sec"><h2>Appearance</h2><div class="card panel"><div class="seg" role="group" aria-label="Theme">' +
+    var h = undoSection() + '<section class="sec"><h2>Appearance</h2><div class="card panel"><div class="seg" role="group" aria-label="Theme">' +
       [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(function (p) {
         return '<button data-a="setTheme" data-m="' + p[0] + '" aria-pressed="' + (mode === p[0]) + '">' + p[1] + "</button>";
       }).join("") + "</div></div></section>";
@@ -1043,10 +1146,16 @@ function applyReceipt() {
     return { name: x.name.trim(), cat: x.cat, unit: x.unit, note: x.note, qty: x.qty, loc: x.dest };
   });
   if (!plan.length) return;
+  var seen = {};
+  plan.forEach(function (p) {
+    var k = p.name.toLowerCase();
+    p.isNew = !findByName(p.name) && !seen[k];
+    seen[k] = true;
+  });
   var store = receipt.store;
   mutate(function (c) {
     plan.forEach(function (p) {
-      var ex = c.items.filter(function (i) { return i.name.toLowerCase() === p.name.toLowerCase(); })[0];
+      var ex = byName(c, p.name);
       if (ex) {
         ex[p.loc] += p.qty;
         if (p.loc === "up") ex.alert = true;
@@ -1059,8 +1168,16 @@ function applyReceipt() {
     var names = plan.slice(0, 4).map(function (p) { return p.qty + " " + p.name; }).join(", ");
     addLog(c, "Receipt" + (store ? " (" + store + ")" : "") + ": added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " - " + names + (plan.length > 4 ? ", and " + (plan.length - 4) + " more" : ""));
   });
+  var label = "Receipt: added " + plan.length + " item" + (plan.length === 1 ? "" : "s");
+  pushUndo(label, function (c) {
+    plan.slice().reverse().forEach(function (p) {
+      var x = byName(c, p.name); if (!x) return;
+      x[p.loc] = Math.max(0, x[p.loc] - p.qty);
+      if (p.isNew && x.up === 0 && x.deep === 0) c.items = c.items.filter(function (i) { return i !== x; });
+    });
+  });
   closeReceipt();
-  say("Added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " from your receipt");
+  say("Added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " from your receipt", true);
 }
 
 /* ---------- take a photo or choose one ---------- */
@@ -1244,6 +1361,7 @@ document.addEventListener("click", function (e) {
     case "rc-dest": var rd = receipt.rows[+el.getAttribute("data-k")]; rd.dest = rd.dest === el.getAttribute("data-d") ? null : el.getAttribute("data-d"); renderReceipt(); break;
     case "rc-qty": var rr = receipt.rows[+el.getAttribute("data-k")]; rr.qty = Math.max(1, Math.min(99, rr.qty + parseInt(el.getAttribute("data-d"), 10))); renderReceipt(); break;
     case "rc-save": applyReceipt(); break;
+    case "undo": undoLast(); break;
     case "theme": setTheme(isDark() ? "light" : "dark"); break;
     case "setTheme": setTheme(el.getAttribute("data-m")); break;
     case "signout": signOut(auth); break;
