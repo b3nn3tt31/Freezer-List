@@ -292,12 +292,12 @@ import { getDatabase, ref as dbRef, onValue, runTransaction } from "https://www.
 /* Your Firebase settings live in firebase-config.js, so updates to this file never overwrite them. */
 let firebaseConfig = { apiKey: "PASTE_API_KEY", databaseURL: "PASTE_DATABASE_URL" };
 try {
-  const m = await import("./firebase-config.js");
+  const m = await import("./firebase-config.js?v=" + Date.now());
   if (m && m.firebaseConfig) firebaseConfig = m.firebaseConfig;
 } catch (e) { /* file missing: the setup message is shown instead */ }
 let receiptApiUrl = "PASTE_WORKER_URL";
 try {
-  const rm = await import("./receipt-config.js");
+  const rm = await import("./receipt-config.js?v=" + Date.now());
   if (rm && rm.receiptApiUrl) receiptApiUrl = rm.receiptApiUrl;
 } catch (e) { /* optional: receipt scanning stays off */ }
 
