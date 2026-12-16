@@ -184,6 +184,25 @@ ul{list-style:none;margin:0;padding:0}
 .rc-row.sel .rc-name{border-color:var(--accent)}
 .rc-foot{position:sticky;bottom:0;background:var(--surface);padding:12px 0 calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;border-top:1px solid var(--line);margin-top:10px}
 .rc-foot .btn:first-child{flex:1}
+
+/* scan chooser + in-app camera */
+.pick{display:flex;flex-direction:column;gap:10px;margin:4px 0 6px}
+.pick .btn{height:56px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.pick .btn svg{width:22px;height:22px}
+.pick-note{margin:10px 2px 0;font-size:13px;color:var(--muted);line-height:1.4}
+.camview{position:fixed;inset:0;background:#000;z-index:80;display:flex;flex-direction:column}
+.camview video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:14px 16px calc(18px + env(safe-area-inset-bottom));background:#000}
+.cambar .btn{justify-self:start}
+.cambar .btn.done{justify-self:end}
+.cambar .btn.ghost{color:#fff;border-color:rgba(255,255,255,.35)}
+.shutter{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:transparent;padding:0;position:relative}
+.shutter::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.shutter:active::after{inset:8px}
+.camtop{position:absolute;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;color:#fff;font-size:14px;font-weight:600;background:linear-gradient(#000a,#0000);text-align:center}
+.camflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.camflash.on{animation:camf .25s ease-out}}
+@keyframes camf{from{opacity:.7}to{opacity:0}}
 </style>
 </head>
 <body>
@@ -260,6 +279,7 @@ ul{list-style:none;margin:0;padding:0}
     <div id="sheetHost"></div>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
     <input type="file" id="receiptFile" accept="image/*" multiple hidden>
+    <input type="file" id="receiptCam" accept="image/*" capture="environment" hidden>
     <div class="busy" id="busy" hidden role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p id="busyText"></p></div>
   </div>
 </div>
@@ -1039,6 +1059,94 @@ function applyReceipt() {
   say("Added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " from your receipt");
 }
 
+/* ---------- take a photo or choose one ---------- */
+var cam = null;
+var chooserOpen = false;
+var CAMICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>';
+var IMGICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>';
+
+function isTouchDevice() { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
+
+function openScanChooser() {
+  chooserOpen = true;
+  $("sheetHost").innerHTML = '<div class="overlay" data-a="scan-close"><div class="sheet" role="dialog" aria-modal="true" aria-label="Scan a receipt">' +
+    "<h3>Scan a receipt</h3>" +
+    '<div class="pick"><button class="btn" data-a="scan-cam">' + CAMICON + 'Take a photo</button>' +
+    '<button class="btn ghost" data-a="scan-lib">' + IMGICON + 'Choose from photos</button></div>' +
+    '<p class="pick-note">Lay the receipt flat in good light and fill the frame. For a very long receipt, take two or three photos from top to bottom, overlapping a little.</p>' +
+    '<div class="actions"><button class="btn ghost" data-a="scan-close">Cancel</button></div></div></div>';
+}
+function closeScanChooser() { chooserOpen = false; $("sheetHost").innerHTML = ""; }
+
+function chooseCamera() {
+  closeScanChooser();
+  if (isTouchDevice()) { $("receiptCam").click(); return; }   // phones and tablets: open the camera app
+  startCamera();                                              // computers: live camera inside the app
+}
+function chooseLibrary() { closeScanChooser(); $("receiptFile").click(); }
+
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    say("This browser can't open the camera. Choose from photos instead.");
+    return;
+  }
+  var stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } },
+      audio: false
+    });
+  } catch (e) {
+    say(e && e.name === "NotAllowedError"
+      ? "The camera is blocked. Allow the camera for this site in your browser settings, or choose from photos."
+      : "Could not open a camera. Choose from photos instead.");
+    return;
+  }
+  cam = { stream: stream, files: [] };
+  $("sheetHost").innerHTML = '<div class="camview" role="dialog" aria-modal="true" aria-label="Take a photo of your receipt">' +
+    '<div class="camtop" id="camTop">Hold the receipt flat and fill the frame</div>' +
+    '<video id="camVideo" playsinline muted autoplay></video><div class="camflash" id="camFlash"></div>' +
+    '<div class="cambar"><button class="btn ghost" data-a="cam-close">Cancel</button>' +
+    '<button class="shutter" data-a="cam-shot" aria-label="Take photo"></button>' +
+    '<button class="btn done" id="camDone" data-a="cam-done" disabled>Use photo</button></div></div>';
+  var v = $("camVideo");
+  v.srcObject = stream;
+  v.play().catch(function () {});
+}
+
+function updateCam() {
+  var n = cam ? cam.files.length : 0;
+  var d = $("camDone");
+  if (d) { d.disabled = n === 0; d.textContent = n === 0 ? "Use photo" : "Use " + n + " photo" + (n === 1 ? "" : "s"); }
+  var t = $("camTop");
+  if (t) t.textContent = n === 0 ? "Hold the receipt flat and fill the frame" : n + " photo" + (n === 1 ? "" : "s") + " taken. Take another for a long receipt, or tap Use.";
+}
+
+function camShot() {
+  var v = $("camVideo");
+  if (!cam || !v || !v.videoWidth) return;
+  var cv = document.createElement("canvas");
+  cv.width = v.videoWidth; cv.height = v.videoHeight;
+  cv.getContext("2d").drawImage(v, 0, 0);
+  cv.toBlob(function (blob) {
+    if (!blob || !cam) return;
+    cam.files.push(new File([blob], "receipt-" + (cam.files.length + 1) + ".jpg", { type: "image/jpeg" }));
+    var f = $("camFlash");
+    if (f) { f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); }
+    updateCam();
+  }, "image/jpeg", 0.9);
+}
+
+function closeCamera() {
+  if (cam) { cam.stream.getTracks().forEach(function (t) { t.stop(); }); cam = null; }
+  $("sheetHost").innerHTML = "";
+}
+function camDone() {
+  var files = cam ? cam.files.slice() : [];
+  closeCamera();
+  if (files.length) scanReceipt(files);
+}
+
 /* ---------- sign in ---------- */
 function showView(v) {
   $("setup").hidden = v !== "setup";
@@ -1095,6 +1203,7 @@ document.addEventListener("click", function (e) {
   if (!el) return;
   var a = el.getAttribute("data-a"), id = el.getAttribute("data-id");
   if (a === "sheetclose") { if (e.target === el || el.tagName === "BUTTON") closeSheet(); return; }
+  if (a === "scan-close") { if (e.target === el || el.tagName === "BUTTON") closeScanChooser(); return; }
   if (a === "rc-close") { if (e.target === el || el.tagName === "BUTTON") closeReceipt(); return; }
   switch (a) {
     case "tab": tab = el.getAttribute("data-k"); confirmReset = false; render(); window.scrollTo(0, 0); break;
@@ -1122,7 +1231,12 @@ document.addEventListener("click", function (e) {
     case "resetgo": resetAll(); break;
     case "export": exportBackup(); break;
     case "importbtn": $("importFile").click(); break;
-    case "scan": $("receiptFile").click(); break;
+    case "scan": openScanChooser(); break;
+    case "scan-cam": chooseCamera(); break;
+    case "scan-lib": chooseLibrary(); break;
+    case "cam-shot": camShot(); break;
+    case "cam-done": camDone(); break;
+    case "cam-close": closeCamera(); break;
     case "rc-dest": var rd = receipt.rows[+el.getAttribute("data-k")]; rd.dest = rd.dest === el.getAttribute("data-d") ? null : el.getAttribute("data-d"); renderReceipt(); break;
     case "rc-qty": var rr = receipt.rows[+el.getAttribute("data-k")]; rr.qty = Math.max(1, Math.min(99, rr.qty + parseInt(el.getAttribute("data-d"), 10))); renderReceipt(); break;
     case "rc-save": applyReceipt(); break;
@@ -1138,7 +1252,12 @@ $("importFile").addEventListener("change", function (e) {
   if (f) importBackup(f);
   e.target.value = "";
 });
-document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (receipt) closeReceipt(); else if (sheet) closeSheet(); } });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (cam) closeCamera(); else if (chooserOpen) closeScanChooser(); else if (receipt) closeReceipt(); else if (sheet) closeSheet(); } });
+$("receiptCam").addEventListener("change", function (e) {
+  var f = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = "";
+  if (f.length) scanReceipt(f);
+});
 $("receiptFile").addEventListener("change", function (e) {
   var f = Array.prototype.slice.call(e.target.files || []);
   e.target.value = "";
