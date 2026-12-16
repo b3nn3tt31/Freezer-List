@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A+A Freezer">
+<meta name="theme-color" content="#12263A">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Alyssa & Adam's Freezer List</title>
+<style>
+:root{
+  --frost:#EAF1F4;--paper:#F8FBFC;--ink:#12263A;--glacier:#1F6F8B;--rime:#CBDDE4;--signal:#BF4320;
+  --tape:#F2E2A0;--tapeink:#4d3d08;--mute:#52667A;--field:#fff;--onacc:#fff;
+  --bar:#12263A;--bartext:#CBDDE4;--barhi:#fff;--barline:#7CC4DD;--scrim:rgba(18,38,58,.5);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --frost:#0F1B28;--paper:#16283A;--ink:#E6EEF3;--glacier:#5BB4D1;--rime:#2B4257;--signal:#FF8A5E;
+    --mute:#9FB3C4;--field:#0F1B28;--onacc:#0B1722;
+    --bar:#0A141E;--bartext:#9FB3C4;--barhi:#fff;--barline:#5BB4D1;--scrim:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--frost)}
+[hidden]{display:none!important}
+.fz{font-family:"Avenir Next","Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--frost);min-height:100vh;padding-bottom:104px}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--barline);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto}
+.top{padding:22px 16px 6px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-0.02em}
+.sub{color:var(--mute);font-size:14px;margin-top:6px}
+.sync{font-size:12px;color:var(--mute);padding-top:6px;text-align:right;max-width:170px}
+.sync.err{color:var(--signal);font-weight:700}
+.banner{margin:10px 16px;padding:12px 14px;border-radius:12px;background:var(--paper);border:1.5px solid var(--signal);font-size:14px;line-height:1.45}
+.tools{padding:10px 16px 0;display:grid;gap:8px}
+.searchrow{display:flex;gap:8px}
+.search{flex:1;min-width:0;height:44px;border-radius:12px;border:1.5px solid var(--rime);background:var(--field);padding:0 14px;font-size:16px;color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.chip{flex:none;height:34px;border-radius:17px;border:1.5px solid var(--rime);background:transparent;padding:0 13px;font-size:14px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--frost);border-color:var(--ink)}
+.hint{margin:4px 16px 0;font-size:14px;color:var(--mute)}
+.group h2{font-size:15px;font-weight:700;margin:20px 16px 2px;display:flex;align-items:center;gap:10px}
+.group h2::after{content:"";flex:1;height:1.5px;background:var(--rime)}
+ul{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 16px;padding:10px 0;border-bottom:1px solid var(--rime);min-height:62px}
+.info{min-width:0}
+.name{font-size:16px;font-weight:600;background:none;border:0;padding:0;text-align:left;color:var(--ink);line-height:1.25}
+.meta{font-size:13px;color:var(--mute);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.low{color:var(--signal);font-weight:700}
+.stepper{display:flex;align-items:center;gap:2px;flex:none}
+.stepper button{width:42px;height:42px;border-radius:10px;border:1.5px solid var(--rime);background:var(--field);font-size:22px;line-height:1;color:var(--ink)}
+.stepper button:disabled{opacity:.35;cursor:default}
+.qty{min-width:38px;text-align:center;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.tape{background:var(--tape);color:var(--tapeink);border:0;font-size:12px;font-weight:700;padding:2px 11px;transform:rotate(-2deg);clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
+.linkbtn{background:none;border:0;padding:2px 0;font-size:13px;color:var(--glacier);text-decoration:underline}
+.btn{height:42px;border-radius:10px;border:0;background:var(--glacier);color:var(--onacc);font-weight:700;padding:0 16px;font-size:15px}
+.btn.signal{background:var(--signal)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--rime)}
+.btn.danger{background:transparent;color:var(--signal);border:1.5px solid var(--signal)}
+.btn:disabled{opacity:.5;cursor:default}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600;background:var(--field);border:1.5px solid var(--rime);color:var(--ink)}
+.tag.up{background:var(--glacier);border-color:var(--glacier);color:var(--onacc)}
+.tag.only{border-color:var(--ink)}
+.movectl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.empty{margin:28px 16px;padding:22px;border:1.5px dashed var(--rime);border-radius:14px;color:var(--mute);font-size:15px;text-align:center}
+.log li{margin:0 16px;padding:10px 0;border-bottom:1px solid var(--rime);font-size:14px}
+.log time{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 16px 0}
+.bar span.t{font-size:14px;color:var(--mute)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--bar);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.tabbar button{background:none;border:0;border-top:3px solid transparent;color:var(--bartext);padding:12px 2px 13px;font-size:13px;font-weight:600;position:relative}
+.tabbar button[aria-current=page]{color:var(--barhi);border-top-color:var(--barline)}
+.badge{position:absolute;top:5px;right:calc(50% - 30px);min-width:20px;height:20px;border-radius:10px;background:var(--signal);color:var(--onacc);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--frost);padding:11px 16px;border-radius:12px;font-size:14px;z-index:40;max-width:min(92vw,460px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.overlay{position:fixed;inset:0;background:var(--scrim);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 18px 26px;max-height:90vh;overflow:auto}
+.sheet h3{margin:0 0 14px;font-size:20px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.field input[type=text],.field input[type=number],.field input[type=email],.field input[type=password],.field select{width:100%;height:44px;border-radius:10px;border:1.5px solid var(--rime);background:var(--field);padding:0 12px;font-size:16px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--glacier)}
+.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.login{max-width:400px;margin:0 auto;padding:12vh 20px 40px}
+.login p{color:var(--mute);font-size:15px;margin:8px 0 22px}
+.login .err{color:var(--signal);font-size:14px;font-weight:600;min-height:20px;margin:6px 0}
+.login .btn{width:100%}
+@media (prefers-reduced-motion:no-preference){.toast{animation:fzin .18s ease-out}}
+@keyframes fzin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+<div class="fz">
+
+  <!-- shown until firebaseConfig is filled in -->
+  <div id="setup" hidden>
+    <div class="wrap">
+      <header class="top"><div><h1>Freezer list</h1></div></header>
+      <div class="banner">Setup isn't finished. Open index.html, find <b>firebaseConfig</b> near the top of the script, and paste in the settings from your Firebase project. SETUP.md walks through it.</div>
+    </div>
+  </div>
+
+  <!-- sign in -->
+  <div id="login" hidden>
+    <div class="login">
+      <h1>Freezer list</h1>
+      <p>Sign in to see and edit the freezers.</p>
+      <form id="loginForm" novalidate>
+        <label class="field"><span>Email</span><input type="email" id="email" autocomplete="username" inputmode="email" required></label>
+        <label class="field"><span>Password</span><input type="password" id="password" autocomplete="current-password" required></label>
+        <div class="err" id="loginErr" role="alert"></div>
+        <button class="btn" type="submit" id="loginBtn">Sign in</button>
+      </form>
+      <p style="margin-top:16px"><button class="linkbtn" id="forgot" type="button">Forgot password?</button></p>
+    </div>
+  </div>
+
+  <!-- app -->
+  <div id="appRoot" hidden>
+    <div class="wrap">
+      <header class="top">
+        <div>
+          <h1>Freezer list</h1>
+          <div class="sub" id="sub"></div>
+        </div>
+        <div class="sync" id="sync" role="status"></div>
+      </header>
+      <div id="banner"></div>
+      <div class="tools" id="tools">
+        <div class="searchrow">
+          <input class="search" id="search" type="search" placeholder="Search the freezers" aria-label="Search">
+          <button class="btn" data-a="add">Add item</button>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+      </div>
+      <p class="hint" id="hint"></p>
+      <div id="bar"></div>
+      <div id="list"></div>
+    </div>
+
+    <div class="toast" id="toast" hidden role="status"></div>
+
+    <nav class="tabbar" aria-label="Sections">
+      <button data-a="tab" data-k="up">Upstairs</button>
+      <button data-a="tab" data-k="deep">Deep freezer</button>
+      <button data-a="tab" data-k="move">Move up<span class="badge" id="badge" hidden></span></button>
+      <button data-a="tab" data-k="plan">Plan meals</button>
+      <button data-a="tab" data-k="log">Activity</button>
+    </nav>
+
+    <div id="sheetHost"></div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref as dbRef, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* ============================================================
+   PASTE YOUR FIREBASE SETTINGS HERE (see SETUP.md, step 5).
+   These values are safe to keep in a public repo. The database
+   rules are what keep your list private.
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  databaseURL: "PASTE_DATABASE_URL",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
+};
+
+/* ---------- constants and seed data ---------- */
+const CATS = ["Beef","Pork","Chicken","Seafood","Soups and sauces","Prepared and leftovers","Sides and veggies","Snacks and convenience","Treats","Other"];
+const NO_PLURAL = ["ct","ea","serving"];
+let seq = 0;
+function newId() { return "n" + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5); }
+
+function r(name, cat, up, deep, unit, o) {
+  o = o || {};
+  return { id: newId(), name: name, cat: cat, up: up, deep: deep, unit: unit, note: o.note || "",
+    upP: !!o.upP, deepP: !!o.deepP, thr: 1, alert: up > 0, food: o.food !== false };
+}
+
+function seedItems() {
+  return [
+    r("Ground beef (regular)","Beef",0,7,"lb"),
+    r("Wagyu hamburger meat","Beef",3,0,"pack"),
+    r("Strip steaks","Beef",2,5,"ea"),
+    r("Filets","Beef",3,0,"ea"),
+    r("Flank steakhouse","Beef",1,0,"ea"),
+    r("Marinated carne asada flank steak","Beef",0,1,"ea"),
+    r("Steakhouse beef tri tip roast","Beef",0,1,"ea"),
+    r("Beef tips","Beef",0,2,"pack"),
+    r("Beef boneless country ribs","Beef",1,0,"pack"),
+    r("Stew meat (raw)","Beef",3,0,"pack"),
+
+    r("Pork chops (raw)","Pork",3,8,"pack",{note:"deep freezer packs have 2 chops each"}),
+    r("Pork loin","Pork",1,2,"ea"),
+    r("Boneless pork shoulder","Pork",0,1,"ea"),
+    r("Boneless pork ribs","Pork",1,0,"pack"),
+    r("Smoked ham (half)","Pork",0,1,"ea"),
+    r("Hatfield ham steaks","Pork",5,0,"ea"),
+    r("Hickory bacon","Pork",0,1,"pack"),
+    r("Italian mild sausage","Pork",0,1,"ea"),
+    r("Octoberfest brat sausage","Pork",0,1,"ea"),
+    r("Schmidt's sausage","Pork",2,0,"link"),
+    r("Nathan's hot dogs","Pork",1,1,"pack"),
+    r("Kirkland hot dogs","Pork",1,0,"pack"),
+
+    r("Whole chickens","Chicken",0,2,"ea"),
+    r("Chicken breast (raw)","Chicken",1,1,"pack"),
+    r("Chicken tenders (raw)","Chicken",5,1,"pack"),
+    r("Chicken drumsticks (raw)","Chicken",0,2,"pack"),
+    r("Chicken thighs","Chicken",2,2,"pack"),
+    r("Rotisserie chicken","Chicken",4,0,"bag"),
+    r("Black pepper chicken tenders","Chicken",0,1,"bag"),
+    r("Breaded chicken tenders","Chicken",0,1,"bag"),
+    r("Tyson chicken bites","Chicken",0,5,"ea"),
+    r("Cooked breaded chicken nuggets","Chicken",1,0,"serving"),
+    r("Cooked crispy chicken strips","Chicken",1,0,"bag",{upP:true}),
+    r("Cooked chicken patties","Chicken",1,0,"bag",{upP:true}),
+    r("Buffalo boneless bites","Chicken",1,0,"box"),
+
+    r("Snow crab legs","Seafood",0,2,"bag"),
+    r("Raw shrimp","Seafood",0,4,"bag"),
+    r("Cooked shrimp","Seafood",0,1,"bag"),
+    r("Breaded shrimp","Seafood",1,0,"box"),
+    r("Lobster tails","Seafood",2,0,"ea"),
+    r("Scallops","Seafood",1,0,"pack"),
+    r("Fresh snow crab meat","Seafood",1,0,"bag",{note:"small bag"}),
+
+    r("Chicken noodle soup","Soups and sauces",1,0,"container",{note:"pint"}),
+    r("Tomato basil soup","Soups and sauces",1,0,"container",{note:"pint"}),
+    r("French onion soup","Soups and sauces",1,1,"container",{note:"pint upstairs, quart in deep freezer"}),
+    r("Hungarian mushroom soup","Soups and sauces",1,0,"container",{note:"pint"}),
+    r("Alyssa's wedding soup","Soups and sauces",2,0,"container",{note:"pints"}),
+    r("Taco soup","Soups and sauces",1,1,"container",{note:"pint upstairs, quart in deep freezer"}),
+    r("Vegetable soup","Soups and sauces",0,2,"container",{note:"quarts"}),
+    r("Chicken pot pie","Soups and sauces",0,1,"container",{note:"quart"}),
+    r("Buitoni pesto","Soups and sauces",4,0,"container"),
+    r("Buitoni marinara","Soups and sauces",1,0,"container"),
+    r("Homemade chipotle pepper sauce","Soups and sauces",6,0,"container"),
+    r("Homemade chimichurri sauce","Soups and sauces",3,0,"container"),
+    r("Alyssa's buffalo chicken dip","Soups and sauces",1,0,"container"),
+    r("Adam's buffalo chicken dip","Soups and sauces",1,0,"container"),
+
+    r("Leftover BBQ pork","Prepared and leftovers",1,0,"container"),
+    r("Leftover Mississippi pork roast","Prepared and leftovers",1,0,"container"),
+    r("Pork tamales","Prepared and leftovers",1,0,"pack"),
+    r("Fresh pasta dough","Prepared and leftovers",3,0,"ball"),
+    r("Wonton wrappers","Prepared and leftovers",1,0,"pack"),
+    r("Cheese ravioli","Prepared and leftovers",1,0,"bag",{upP:true}),
+    r("Gordon Ramsay risotto bites","Prepared and leftovers",1,0,"box"),
+    r("DiGiorno 4 cheese pizza","Prepared and leftovers",0,1,"ea"),
+
+    r("Fresh summer corn","Sides and veggies",0,5,"pack"),
+    r("Pearl onions","Sides and veggies",1,0,"bag",{upP:true}),
+    r("Sweet peas","Sides and veggies",2,0,"bag",{upP:true}),
+    r("Peas and carrots","Sides and veggies",1,0,"bag",{upP:true}),
+    r("Sugar snap peas","Sides and veggies",1,0,"bag"),
+    r("Sweet white corn","Sides and veggies",1,0,"bag"),
+    r("Broccoli and cheese","Sides and veggies",1,0,"bag"),
+    r("Broccoli","Sides and veggies",1,0,"bag"),
+    r("Steakhouse green beans","Sides and veggies",1,0,"bag"),
+
+    r("Pierogies (5 lb bag)","Snacks and convenience",0,1,"bag"),
+    r("Hash browns (patties)","Snacks and convenience",3,0,"ea"),
+    r("Hash browns (pack)","Snacks and convenience",0,1,"pack"),
+    r("Crinkle cut fries","Snacks and convenience",0,1,"pack"),
+    r("Tater tots","Snacks and convenience",0,1,"pack"),
+    r("Classic fries","Snacks and convenience",1,0,"serving"),
+    r("Eggo's","Snacks and convenience",1,0,"bag",{upP:true}),
+    r("Soft pretzel sticks","Snacks and convenience",10,0,"ct"),
+    r("Crispy dill pickle chips","Snacks and convenience",1,0,"box"),
+    r("Pillsbury crescent rolls (mini)","Snacks and convenience",2,0,"pack"),
+    r("Pillsbury honey butter biscuit","Snacks and convenience",1,0,"ea"),
+    r("Totino's pizza rolls","Snacks and convenience",1,0,"bag"),
+
+    r("Alyssa's Dairy Queen","Treats",5,0,"pint",{food:false}),
+    r("Snickers ice cream","Treats",0,2,"ea",{food:false}),
+    r("Dulce de leche ice cream","Treats",0,1,"ea",{food:false}),
+    r("Sea salt caramel ripple ice cream","Treats",0,1,"ea",{food:false}),
+    r("Homemade brown butter popcorn","Treats",3,0,"container",{food:false}),
+    r("Boozy sugar grapes","Treats",1,0,"bag",{food:false}),
+
+    r("Frozen cat weekend meals","Other",0,1,"bag",{food:false})
+  ];
+}
+
+/* ---------- database shape ----------
+   Firebase stores lists as keyed objects, so items and log entries are
+   converted to and from arrays here. */
+function fromDb(v) {
+  if (!v) return { items: seedItems(), log: [] };
+  var items = Object.keys(v.items || {}).map(function (k) { return v.items[k]; });
+  var log = Object.keys(v.log || {}).map(function (k) { return v.log[k]; }).sort(function (a, b) { return b.t - a.t; });
+  return { items: items, log: log };
+}
+function toDb(s) {
+  var items = {}, log = {};
+  s.items.forEach(function (i) { items[i.id] = i; });
+  s.log.slice(0, 50).forEach(function (e, n) { log[e.t + "_" + n] = e; });
+  return { v: 1, items: items, log: log };
+}
+function normItem(o) {
+  var num = function (x, d) { x = parseInt(x, 10); return isNaN(x) || x < 0 ? d : x; };
+  return {
+    id: typeof o.id === "string" && /^[A-Za-z0-9_-]+$/.test(o.id) ? o.id : newId(),
+    name: String(o.name || "Unnamed item"),
+    cat: CATS.indexOf(o.cat) > -1 ? o.cat : "Other",
+    unit: String(o.unit || ""), note: String(o.note || ""),
+    up: num(o.up, 0), deep: num(o.deep, 0), thr: num(o.thr, 1),
+    upP: !!o.upP, deepP: !!o.deepP, alert: o.alert !== false, food: o.food !== false
+  };
+}
+
+/* ---------- state ---------- */
+var state = null, who = "Someone", connected = true, pending = 0, syncErr = false, seeding = false;
+var tab = "up", q = "", cat = "All", amts = {}, confirmReset = false, sheet = null, toastTimer = null;
+var unsubs = [];
+
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+var apply = function (d, fn) { var c = clone(d); fn(c); return c; };
+var addLog = function (c, s) { c.log.unshift({ t: Date.now(), s: s, b: who }); if (c.log.length > 50) c.log.length = 50; };
+var where = function (loc) { return loc === "up" ? "upstairs" : "deep freezer"; };
+function plural(unit, n) {
+  if (!unit) return "";
+  if (n === 1 || NO_PLURAL.indexOf(unit) > -1) return unit;
+  if (unit === "box") return "boxes";
+  return /s$/.test(unit) ? unit : unit + "s";
+}
+function needsMove(it) { return it.alert && it.deep > 0 && it.up <= it.thr; }
+function suggested(it) { return Math.min(it.deep, Math.max(1, it.thr + 1 - it.up)); }
+function find(id) { return state.items.filter(function (i) { return i.id === id; })[0]; }
+
+function say(m) {
+  var t = $("toast");
+  t.textContent = m; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+}
+
+/* ---------- firebase ---------- */
+var configured = firebaseConfig.apiKey.indexOf("PASTE") !== 0 && firebaseConfig.databaseURL.indexOf("PASTE") !== 0;
+var app, auth, db, root;
+if (configured) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getDatabase(app);
+  root = dbRef(db, "freezer");
+}
+
+/* Each change runs as a transaction on the newest saved copy, so if you and
+   Alyssa tap at the same moment, both changes are kept. */
+function mutate(fn) {
+  if (!state || !configured) return;
+  pending++; syncErr = false; renderSync();
+  runTransaction(root, function (cur) { return toDb(apply(fromDb(cur), fn)); })
+    .then(function () { pending--; renderSync(); })
+    .catch(function () { pending--; syncErr = true; renderSync(); say("That change did not save. Check your connection."); });
+}
+
+function startListening() {
+  stopListening();
+  unsubs.push(onValue(root, function (snap) {
+    var v = snap.val();
+    if (v === null) {
+      if (!seeding) {
+        seeding = true;
+        runTransaction(root, function (cur) { return cur === null ? toDb(fromDb(null)) : cur; })
+          .catch(function () { syncErr = true; renderSync(); })
+          .then(function () { seeding = false; });
+      }
+      return;
+    }
+    state = fromDb(v);
+    render();
+  }, function () {
+    syncErr = true; renderSync();
+    $("banner").innerHTML = '<div class="banner">This account does not have access to the list. Sign out and sign in with the email that was added to the database rules.</div>';
+  }));
+  unsubs.push(onValue(dbRef(db, ".info/connected"), function (snap) { connected = snap.val() === true; renderSync(); }));
+}
+function stopListening() { unsubs.forEach(function (u) { u(); }); unsubs = []; state = null; }
+
+/* ---------- actions ---------- */
+function adjust(id, loc, d) {
+  var it = find(id); if (!it) return;
+  var afterUp = loc === "up" ? it.up + d : it.up;
+  mutate(function (c) {
+    var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    x[loc] = Math.max(0, x[loc] + d);
+    if (x[loc] === 0) x[loc === "up" ? "upP" : "deepP"] = false;
+    addLog(c, (d < 0 ? "Used " : "Added ") + Math.abs(d) + " " + x.name + " (" + where(loc) + ")");
+  });
+  if (d < 0 && loc === "up" && it.alert && it.deep > 0 && afterUp <= it.thr) {
+    say("Low upstairs: " + it.name + ". " + it.deep + " in the deep freezer. Added to Move up.");
+  } else if (d < 0 && loc === "up" && afterUp <= 0) {
+    say(it.name + " is out upstairs.");
+  }
+}
+
+function useOne(id) {
+  var it = find(id); if (!it) return;
+  if (it.up > 0) { adjust(id, "up", -1); say("Used 1 " + it.name + " from upstairs"); }
+  else if (it.deep > 0) { adjust(id, "deep", -1); say("Upstairs is out. Take 1 " + it.name + " from the deep freezer."); }
+}
+
+function move(id, n) {
+  var it = find(id); if (!it) return;
+  var k = Math.min(n, it.deep); if (k < 1) return;
+  mutate(function (c) {
+    var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    var m = Math.min(k, x.deep);
+    x.deep -= m; x.up += m; x.alert = true;
+    if (x.deep === 0) x.deepP = false;
+    addLog(c, "Moved " + m + " " + x.name + " upstairs");
+  });
+  delete amts[id];
+  say("Moved " + k + " " + it.name + " upstairs");
+}
+
+function moveAll() {
+  var list = state.items.filter(needsMove).map(function (it) { return { id: it.id, n: suggested(it) }; });
+  if (!list.length) return;
+  mutate(function (c) {
+    list.forEach(function (p) {
+      var x = c.items.filter(function (i) { return i.id === p.id; })[0]; if (!x) return;
+      var m = Math.min(p.n, x.deep);
+      x.deep -= m; x.up += m;
+      if (x.deep === 0) x.deepP = false;
+      addLog(c, "Moved " + m + " " + x.name + " upstairs");
+    });
+  });
+  amts = {};
+  say("Moved " + list.length + " item" + (list.length === 1 ? "" : "s") + " upstairs");
+}
+
+function togglePartial(id, loc) {
+  mutate(function (c) {
+    var x = c.items.filter(function (i) { return i.id === id; })[0];
+    if (!x || x[loc] <= 0) return;
+    var key = loc === "up" ? "upP" : "deepP";
+    x[key] = !x[key];
+    addLog(c, (x[key] ? "Marked opened: " : "Cleared opened: ") + x.name + " (" + where(loc) + ")");
+  });
+}
+
+function saveSheet() {
+  var g = function (id) { return $(id); };
+  var num = function (v) { return Math.max(0, parseInt(v, 10) || 0); };
+  var name = g("f-name").value.trim();
+  if (!name) { g("f-name").focus(); return; }
+  var f = {
+    name: name, cat: g("f-cat").value, unit: g("f-unit").value.trim(), note: g("f-note").value.trim(),
+    thr: num(g("f-thr").value), alert: g("f-alert").checked, food: g("f-food").checked
+  };
+  if (sheet.mode === "add") {
+    f.up = num(g("f-up").value); f.deep = num(g("f-deep").value);
+    mutate(function (c) {
+      var same = c.items.filter(function (i) { return i.name.toLowerCase() === f.name.toLowerCase(); })[0];
+      if (same) { same.up += f.up; same.deep += f.deep; if (f.up > 0) same.alert = true; }
+      else { c.items.push({ id: newId(), name: f.name, cat: f.cat, unit: f.unit, note: f.note, up: f.up, deep: f.deep,
+        upP: false, deepP: false, thr: f.thr, alert: f.alert, food: f.food }); }
+      addLog(c, "Added " + f.name + " (upstairs " + f.up + ", deep freezer " + f.deep + ")");
+    });
+  } else {
+    var id = sheet.id;
+    var upP = g("f-upP").checked, deepP = g("f-deepP").checked;
+    mutate(function (c) {
+      var x = c.items.filter(function (i) { return i.id === id; })[0]; if (!x) return;
+      x.name = f.name; x.cat = f.cat; x.unit = f.unit; x.note = f.note; x.thr = f.thr; x.alert = f.alert; x.food = f.food;
+      x.upP = x.up > 0 ? upP : false; x.deepP = x.deep > 0 ? deepP : false;
+      addLog(c, "Edited " + f.name);
+    });
+  }
+  closeSheet();
+}
+
+function deleteItem() {
+  var id = sheet.id;
+  mutate(function (c) {
+    var x = c.items.filter(function (i) { return i.id === id; })[0];
+    if (x) addLog(c, "Deleted " + x.name);
+    c.items = c.items.filter(function (i) { return i.id !== id; });
+  });
+  closeSheet();
+}
+
+function resetAll() {
+  var fresh = seedItems();
+  mutate(function (c) { c.items = fresh; addLog(c, "Reset to the starting list"); });
+  confirmReset = false; render();
+  say("List reset to the starting counts");
+}
+
+function exportBackup() {
+  var blob = new Blob([JSON.stringify({ v: 1, items: state.items, log: state.log }, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  var d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = "freezer-list-" + d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  say("Backup downloaded");
+}
+
+function importBackup(file) {
+  var rd = new FileReader();
+  rd.onload = function () {
+    try {
+      var d = JSON.parse(rd.result);
+      if (!d || !Array.isArray(d.items)) throw new Error("bad");
+      var items = d.items.map(normItem);
+      mutate(function (c) { c.items = items; addLog(c, "Imported a backup (" + items.length + " items)"); });
+      say("Backup imported");
+    } catch (e) { say("That file is not a freezer list backup."); }
+  };
+  rd.readAsText(file);
+}
+
+/* ---------- sheet ---------- */
+function openSheet(s) { sheet = s; renderSheet(); var n = $("f-name"); if (n) n.focus(); }
+function closeSheet() { sheet = null; $("sheetHost").innerHTML = ""; }
+
+function renderSheet() {
+  var adding = sheet.mode === "add";
+  var it = adding ? { name: "", cat: CATS[0], unit: "pack", note: "", up: 1, deep: 0, thr: 1, alert: true, food: true, upP: false, deepP: false } : find(sheet.id);
+  if (!it) { closeSheet(); return; }
+  var opts = CATS.map(function (c) { return '<option' + (c === it.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("");
+  var h = '<div class="overlay" data-a="sheetclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + (adding ? "Add item" : "Edit item") + '">' +
+    "<h3>" + (adding ? "Add item" : "Edit item") + "</h3>" +
+    '<label class="field"><span>Name</span><input type="text" id="f-name" value="' + esc(it.name) + '"></label>' +
+    '<div class="two"><label class="field"><span>Category</span><select id="f-cat">' + opts + "</select></label>" +
+    '<label class="field"><span>Unit (pack, bag, lb)</span><input type="text" id="f-unit" value="' + esc(it.unit) + '"></label></div>';
+  if (adding) {
+    h += '<div class="two"><label class="field"><span>Upstairs</span><input type="number" min="0" id="f-up" value="' + it.up + '"></label>' +
+      '<label class="field"><span>Deep freezer</span><input type="number" min="0" id="f-deep" value="' + it.deep + '"></label></div>';
+  }
+  h += '<label class="field"><span>Note (optional)</span><input type="text" id="f-note" value="' + esc(it.note) + '"></label>' +
+    '<label class="field"><span>Flag as low upstairs when this many or fewer are left</span><input type="number" min="0" id="f-thr" value="' + it.thr + '"></label>' +
+    '<label class="check"><input type="checkbox" id="f-alert"' + (it.alert ? " checked" : "") + "> Tell me to move this upstairs when it runs low</label>" +
+    '<label class="check"><input type="checkbox" id="f-food"' + (it.food ? " checked" : "") + "> Show in the meal plan view</label>";
+  if (!adding) {
+    h += '<label class="check"><input type="checkbox" id="f-upP"' + (it.upP ? " checked" : "") + (it.up <= 0 ? " disabled" : "") + "> Upstairs one is opened (partial)</label>" +
+      '<label class="check"><input type="checkbox" id="f-deepP"' + (it.deepP ? " checked" : "") + (it.deep <= 0 ? " disabled" : "") + "> Deep freezer one is opened (partial)</label>";
+  }
+  h += '<div class="actions"><button class="btn" data-a="sheetsave">' + (adding ? "Add item" : "Save changes") + "</button>" +
+    '<button class="btn ghost" data-a="sheetclose">Cancel</button>';
+  if (!adding) h += '<button class="btn danger" data-a="sheetdel">Delete item</button>';
+  h += "</div></div></div>";
+  $("sheetHost").innerHTML = h;
+}
+
+/* ---------- rendering ---------- */
+function matches(it) { return (cat === "All" || it.cat === cat) && it.name.toLowerCase().indexOf(q.trim().toLowerCase()) > -1; }
+function groups(list) {
+  return CATS.map(function (c) {
+    return [c, list.filter(function (i) { return i.cat === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); })];
+  }).filter(function (g) { return g[1].length; });
+}
+
+function nameBtn(it) { return '<button class="name" data-a="edit" data-id="' + it.id + '" aria-label="Edit ' + esc(it.name) + '">' + esc(it.name) + "</button>"; }
+function stepper(it, loc) {
+  var v = it[loc];
+  return '<div class="stepper"><button data-a="adj" data-id="' + it.id + '" data-loc="' + loc + '" data-d="-1" aria-label="Use one ' + esc(it.name) + '"' + (v <= 0 ? " disabled" : "") + ">\u2212</button>" +
+    '<span class="qty">' + v + '</span><button data-a="adj" data-id="' + it.id + '" data-loc="' + loc + '" data-d="1" aria-label="Add one ' + esc(it.name) + '">+</button></div>';
+}
+function partialCtl(it, loc) {
+  var on = loc === "up" ? it.upP : it.deepP;
+  return on
+    ? '<button class="tape" data-a="partial" data-id="' + it.id + '" data-loc="' + loc + '" aria-label="' + esc(it.name) + ' is opened. Tap to clear.">Opened</button>'
+    : '<button class="linkbtn" data-a="partial" data-id="' + it.id + '" data-loc="' + loc + '">Mark opened</button>';
+}
+
+function upRow(it) {
+  return '<li class="row"><div class="info">' + nameBtn(it) + '<div class="meta"><span>' + plural(it.unit, it.up) + (it.note ? ", " + esc(it.note) : "") + "</span>" +
+    partialCtl(it, "up") + (needsMove(it) ? '<span class="low">Low, ' + it.deep + " in deep freezer</span>" : "") + "</div></div>" + stepper(it, "up") + "</li>";
+}
+function deepRow(it) {
+  return '<li class="row"><div class="info">' + nameBtn(it) + '<div class="meta"><span>' + plural(it.unit, it.deep) + (it.note ? ", " + esc(it.note) : "") + "</span>" +
+    partialCtl(it, "deep") + '<button class="linkbtn" data-a="move1" data-id="' + it.id + '">Bring 1 upstairs</button></div></div>' + stepper(it, "deep") + "</li>";
+}
+function moveRow(it) {
+  var amt = Math.min(amts[it.id] != null ? amts[it.id] : suggested(it), it.deep);
+  return '<li class="row"><div class="info">' + nameBtn(it) + '<div class="meta"><span>Upstairs ' + it.up + ", deep freezer " + it.deep + "</span>" + (it.note ? "<span>" + esc(it.note) + "</span>" : "") + "</div></div>" +
+    '<div class="movectl"><div class="stepper"><button data-a="amt" data-id="' + it.id + '" data-d="-1" aria-label="Move fewer"' + (amt <= 1 ? " disabled" : "") + ">\u2212</button>" +
+    '<span class="qty">' + amt + '</span><button data-a="amt" data-id="' + it.id + '" data-d="1" aria-label="Move more"' + (amt >= it.deep ? " disabled" : "") + ">+</button></div>" +
+    '<button class="btn signal" data-a="moveN" data-id="' + it.id + '" data-n="' + amt + '">Move ' + amt + " up</button></div></li>";
+}
+function planRow(it) {
+  var tags = "";
+  if (it.up > 0) tags += '<span class="tag up">Upstairs ' + it.up + " " + plural(it.unit, it.up) + (it.upP ? ", opened" : "") + "</span>";
+  if (it.deep > 0) tags += '<span class="tag' + (it.up > 0 ? "" : " only") + '">' + (it.up > 0 ? "Deep freezer " : "Deep freezer only ") + it.deep + " " + plural(it.unit, it.deep) + "</span>";
+  return '<li class="row"><div class="info">' + nameBtn(it) + '<div class="meta">' + tags + "</div></div>" +
+    '<button class="btn" data-a="use1" data-id="' + it.id + '" aria-label="Use one ' + esc(it.name) + '">Use 1</button></li>';
+}
+
+var HINTS = {
+  up: "Use from here first. Tap minus when you use something.",
+  deep: "Backup supply. Bring things upstairs as you run low.",
+  move: "Running low upstairs, with more in the deep freezer. One trip downstairs.",
+  plan: "Everything you can cook with. Upstairs items are listed first, deep freezer only items need a trip."
+};
+
+function renderSync() {
+  var el = $("sync"), t, err = false;
+  if (syncErr) { t = "Not saved. Check your connection."; err = true; }
+  else if (!connected) { t = "Offline. Changes will sync when you reconnect."; err = true; }
+  else if (pending > 0) t = "Saving\u2026";
+  else t = "Live. Synced with Alyssa and Adam.";
+  el.textContent = t; el.className = "sync" + (err ? " err" : "");
+}
+
+function renderChips() {
+  $("chips").innerHTML = ["All"].concat(CATS).map(function (c) {
+    return '<button class="chip" data-a="chip" data-c="' + esc(c) + '" aria-pressed="' + (cat === c) + '">' + esc(c) + "</button>";
+  }).join("");
+}
+
+function renderTabs() {
+  var btns = document.querySelectorAll(".tabbar button");
+  for (var i = 0; i < btns.length; i++) {
+    if (btns[i].getAttribute("data-k") === tab) btns[i].setAttribute("aria-current", "page"); else btns[i].removeAttribute("aria-current");
+  }
+  var n = state ? state.items.filter(needsMove).length : 0;
+  $("badge").hidden = n === 0; $("badge").textContent = n;
+}
+
+function renderList() {
+  var items = state.items;
+  var moveList = items.filter(needsMove);
+  var tools = tab !== "log";
+  $("tools").hidden = !tools;
+  $("hint").textContent = tools ? HINTS[tab] : "Recent changes, backup, and your account.";
+  $("bar").innerHTML = "";
+
+  if (tab === "log") {
+    var h = "";
+    if (state.log.length) {
+      h += '<ul class="log">' + state.log.map(function (e) {
+        return "<li>" + esc(e.s) + "<time>" + esc(new Date(e.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) + (e.b ? " by " + esc(e.b) : "") + "</time></li>";
+      }).join("") + "</ul>";
+    } else h += '<div class="empty">No changes yet. Use or add something and it shows up here.</div>';
+    h += '<div class="bar" style="margin-top:28px"><span class="t">Backup</span><span style="display:flex;gap:8px"><button class="btn ghost" data-a="export">Export backup</button><button class="btn ghost" data-a="importbtn">Import backup</button></span></div>';
+    h += '<div class="bar">' + (confirmReset
+      ? '<span class="t">This replaces every count with the starting list.</span><span style="display:flex;gap:8px"><button class="btn danger" data-a="resetgo">Reset list</button><button class="btn ghost" data-a="resetno">Cancel</button></span>'
+      : '<button class="btn ghost" data-a="resetask">Reset to starting list</button>') + "</div>";
+    h += '<div class="bar"><span class="t">Signed in as ' + esc(auth && auth.currentUser ? auth.currentUser.email : "") + '</span><button class="btn ghost" data-a="signout">Sign out</button></div>';
+    $("list").innerHTML = h;
+    return;
+  }
+
+  var list, row, empty;
+  if (tab === "up") { list = items.filter(function (i) { return i.up > 0 && matches(i); }); row = upRow; empty = "Nothing upstairs matches. Check the search or category."; }
+  else if (tab === "deep") { list = items.filter(function (i) { return i.deep > 0 && matches(i); }); row = deepRow; empty = "Nothing in the deep freezer matches. Check the search or category."; }
+  else if (tab === "move") {
+    list = moveList.filter(matches); row = moveRow;
+    empty = moveList.length ? "Nothing on the Move up list matches this search." : "Nothing to bring up. Upstairs is stocked.";
+    if (moveList.length) $("bar").innerHTML = '<div class="bar"><span class="t">' + moveList.length + " item" + (moveList.length === 1 ? "" : "s") + ' to bring up</span><button class="btn signal" data-a="moveall">Move all suggested</button></div>';
+  } else { list = items.filter(function (i) { return i.food && i.up + i.deep > 0 && matches(i); }); row = planRow; empty = "Nothing matches. Check the search or category."; }
+
+  var g = groups(list);
+  $("list").innerHTML = g.length
+    ? g.map(function (p) { return '<section class="group"><h2>' + esc(p[0]) + " (" + p[1].length + ")</h2><ul>" + p[1].map(row).join("") + "</ul></section>"; }).join("")
+    : '<div class="empty">' + esc(empty) + "</div>";
+}
+
+function render() {
+  if (!state) return;
+  var su = state.items.filter(function (i) { return i.up > 0; }).length;
+  var sd = state.items.filter(function (i) { return i.deep > 0; }).length;
+  $("sub").textContent = su + " items upstairs, " + sd + " in the deep freezer";
+  $("banner").innerHTML = "";
+  renderChips(); renderTabs(); renderList(); renderSync();
+}
+
+/* ---------- sign in ---------- */
+function showView(v) {
+  $("setup").hidden = v !== "setup";
+  $("login").hidden = v !== "login";
+  $("appRoot").hidden = v !== "app";
+}
+
+function authMessage(e) {
+  var c = e && e.code || "";
+  if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found" || c === "auth/invalid-email") return "That email or password is not right.";
+  if (c === "auth/too-many-requests") return "Too many tries. Wait a few minutes, or use Forgot password.";
+  if (c === "auth/network-request-failed") return "No connection. Check your internet and try again.";
+  if (c === "auth/unauthorized-domain") return "This web address is not authorized in Firebase. See SETUP.md, step 4.";
+  return "Could not sign in. Try again.";
+}
+
+if (!configured) {
+  showView("setup");
+} else {
+  showView("login");
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("loginBtn");
+    $("loginErr").textContent = "";
+    btn.disabled = true; btn.textContent = "Signing in\u2026";
+    signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value)
+      .catch(function (err) { $("loginErr").textContent = authMessage(err); })
+      .then(function () { btn.disabled = false; btn.textContent = "Sign in"; });
+  });
+  $("forgot").addEventListener("click", function () {
+    var em = $("email").value.trim();
+    if (!em) { $("loginErr").textContent = "Type your email above first, then tap Forgot password."; return; }
+    sendPasswordResetEmail(auth, em)
+      .then(function () { $("loginErr").textContent = "Password reset email sent. Check your inbox."; })
+      .catch(function (err) { $("loginErr").textContent = authMessage(err); });
+  });
+  onAuthStateChanged(auth, function (user) {
+    if (user) {
+      var n = (user.email || "").split("@")[0].replace(/[^A-Za-z]/g, " ").trim().split(" ")[0] || "Someone";
+      who = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+      $("password").value = "";
+      showView("app");
+      startListening();
+    } else {
+      stopListening();
+      showView("login");
+    }
+  });
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", function (e) {
+  var el = e.target.closest("[data-a]");
+  if (!el) return;
+  var a = el.getAttribute("data-a"), id = el.getAttribute("data-id");
+  if (a === "sheetclose") { if (e.target === el || el.tagName === "BUTTON") closeSheet(); return; }
+  switch (a) {
+    case "tab": tab = el.getAttribute("data-k"); confirmReset = false; render(); window.scrollTo(0, 0); break;
+    case "chip": cat = el.getAttribute("data-c"); render(); break;
+    case "add": openSheet({ mode: "add" }); break;
+    case "edit": openSheet({ mode: "edit", id: id }); break;
+    case "adj": adjust(id, el.getAttribute("data-loc"), parseInt(el.getAttribute("data-d"), 10)); break;
+    case "use1": useOne(id); break;
+    case "move1": move(id, 1); break;
+    case "moveN": move(id, parseInt(el.getAttribute("data-n"), 10)); break;
+    case "moveall": moveAll(); break;
+    case "amt":
+      var it = find(id); if (!it) break;
+      var cur = Math.min(amts[id] != null ? amts[id] : suggested(it), it.deep);
+      amts[id] = Math.max(1, Math.min(it.deep, cur + parseInt(el.getAttribute("data-d"), 10)));
+      render(); break;
+    case "partial": togglePartial(id, el.getAttribute("data-loc")); break;
+    case "sheetsave": saveSheet(); break;
+    case "sheetdel":
+      if (el.getAttribute("data-confirm") === "1") deleteItem();
+      else { el.setAttribute("data-confirm", "1"); el.textContent = "Delete for good"; }
+      break;
+    case "resetask": confirmReset = true; render(); break;
+    case "resetno": confirmReset = false; render(); break;
+    case "resetgo": resetAll(); break;
+    case "export": exportBackup(); break;
+    case "importbtn": $("importFile").click(); break;
+    case "signout": signOut(auth); break;
+  }
+});
+
+$("search").addEventListener("input", function (e) { q = e.target.value; if (state) renderList(); });
+$("importFile").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0];
+  if (f) importBackup(f);
+  e.target.value = "";
+});
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sheet) closeSheet(); });
+</script>
+</body>
+</html>
