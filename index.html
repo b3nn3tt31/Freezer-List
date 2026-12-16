@@ -951,7 +951,9 @@ async function scanReceipt(files) {
 
   setBusy("Reading your receipt\u2026");
   var ctl = new AbortController();
-  var to = setTimeout(function () { ctl.abort(); }, 75000);
+  var to = setTimeout(function () { ctl.abort(); }, 110000);
+  var p1 = setTimeout(function () { setBusy("Still reading\u2026 this can take up to a minute."); }, 12000);
+  var p2 = setTimeout(function () { setBusy("Taking longer than usual. Hang on\u2026"); }, 40000);
   try {
     var token = await auth.currentUser.getIdToken();
     var res = await fetch(receiptApiUrl, {
@@ -968,11 +970,11 @@ async function scanReceipt(files) {
     if (!res.ok) throw new Error(data && data.error ? data.error : "Could not read the receipt (error " + res.status + ").");
     openReceipt(data);
   } catch (e) {
-    var m = e && e.name === "AbortError" ? "That took too long. Try again."
+    var m = e && e.name === "AbortError" ? "That took too long. Try again, or take a flatter, closer photo."
       : e instanceof TypeError ? "Could not reach the receipt reader. Check your connection."
       : (e && e.message) || "Could not read the receipt.";
     say(String(m).slice(0, 170));
-  } finally { clearTimeout(to); setBusy(); }
+  } finally { clearTimeout(to); clearTimeout(p1); clearTimeout(p2); setBusy(); }
 }
 
 function openReceipt(d) {
@@ -989,7 +991,8 @@ function openReceipt(d) {
       dest: null
     };
   });
-  receipt = { store: (d && d.store) || "", date: (d && d.date) || "", notes: (d && d.notes) || "", rows: rows };
+  receipt = { store: (d && d.store) || "", date: (d && d.date) || "", notes: (d && d.notes) || "", rows: rows,
+    read: d && d.ms ? "Read" + (d.model ? " by " + d.model : "") + " in " + Math.max(1, Math.round(d.ms / 1000)) + "s" : "" };
   renderReceipt();
 }
 
@@ -1026,7 +1029,8 @@ function renderReceipt() {
     h += '<div class="empty" style="margin:12px 0">No items were found. Try a brighter, flatter photo.</div>';
   } else {
     h += '<h4 class="rc-h">' + r.rows.length + " item" + (r.rows.length === 1 ? "" : "s") + " on this receipt, " + picked + " selected</h4>" +
-      '<ul class="rc-list">' + r.rows.map(rcRow).join("") + "</ul>";
+      '<ul class="rc-list">' + r.rows.map(rcRow).join("") + "</ul>" +
+      (r.read ? '<p class="rc-sub" style="margin:12px 0 0;font-size:12px">' + esc(r.read) + "</p>" : "");
   }
   h += '<div class="rc-foot"><button class="btn" data-a="rc-save"' + (picked ? "" : " disabled") + ">" + (picked ? "Add " + picked + " selected item" + (picked === 1 ? "" : "s") : "Select items to add") + '</button><button class="btn ghost" data-a="rc-close">Cancel</button></div></div></div>';
   host.innerHTML = h;
