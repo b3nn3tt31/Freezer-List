@@ -7,6 +7,29 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="A+A Freezer">
 <meta name="theme-color" content="#0B0B0C">
+<meta name="app-version" content="8">
+<script>
+/* Keeps the plain address up to date. GitHub lets phones keep an old copy of this page for about 10
+   minutes after an upload. This asks for the newest copy every time the page opens and, if it is
+   newer than the one running, replaces the saved copy and reloads once. */
+(function () {
+  try {
+    var m0 = document.querySelector('meta[name="app-version"]');
+    var mine = m0 && m0.content;
+    if (!mine || !window.fetch) return;
+    fetch(location.pathname, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (t) {
+        var m = /<meta name="app-version" content="([^"]+)"/.exec(t);
+        if (!m || m[1] === mine) return;
+        var key = "fz-updated-to-" + m[1];
+        try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (e) { return; }
+        return fetch(location.pathname, { cache: "reload" }).then(function () { location.reload(); });
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){try{var t=localStorage.getItem("fz-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()</script>
 <link rel="apple-touch-icon" href="icon.png">
@@ -451,6 +474,7 @@ function normItem(o) {
 /* ---------- state ---------- */
 var state = null, who = "Someone", connected = true, pending = 0, syncErr = false, seeding = false;
 var undoStack = [];
+var APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || "?";
 var tab = "up", q = "", cat = "All", amts = {}, confirmReset = false, sheet = null, toastTimer = null;
 var unsubs = [];
 
@@ -948,6 +972,7 @@ function renderList() {
         ? '<button class="btn danger" data-a="resetgo">Yes, reset the list</button><button class="btn ghost" data-a="resetno">Cancel</button>'
         : '<button class="btn danger" data-a="resetask">Reset to starting list</button>') +
       "</div>" + (confirmReset ? '<p style="margin-top:10px">This replaces every count with the starting list.</p>' : "") + "</div></section>";
+    h += '<p class="rc-sub" style="text-align:center;margin:20px 0 0;font-size:12px">App version ' + esc(APP_VERSION) + "</p>";
     $("list").innerHTML = h;
     return;
   }
