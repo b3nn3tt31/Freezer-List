@@ -92,7 +92,7 @@ ul{list-style:none;margin:0;padding:0}
 .qty{min-width:34px;text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .tape{background:var(--tape);color:var(--tapeink);border:0;font:inherit;font-size:12px;font-weight:800;padding:2px 11px;transform:rotate(-2deg);clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
 .linkbtn{background:none;border:0;padding:3px 0;font:inherit;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
-.btn{height:44px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;padding:0 20px;font-size:15px}
+.btn{white-space:nowrap;height:44px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;padding:0 20px;font-size:15px}
 .btn.signal{background:var(--alert);color:var(--on-alert)}
 .btn.ghost{background:transparent;color:var(--text);border:1.5px solid var(--line)}
 .btn.danger{background:transparent;color:var(--alert);border:1.5px solid var(--alert)}
@@ -155,6 +155,35 @@ ul{list-style:none;margin:0;padding:0}
 
 @media (prefers-reduced-motion:no-preference){.toast{animation:fzin .18s ease-out}.stepper button,.btn,.chip,.addbtn{transition:transform .08s}.stepper button:active,.btn:active,.addbtn:active{transform:scale(.94)}}
 @keyframes fzin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* receipt scanner */
+.scanbtn{width:46px;height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;padding:0;flex:none}
+.scanbtn svg{width:22px;height:22px}
+.busy{position:fixed;inset:0;background:var(--scrim);z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-weight:700;font-size:16px;padding:24px;text-align:center}
+.spin{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.6s}}
+.sheet.tall{max-width:620px;max-height:94vh;max-height:94dvh;padding-bottom:0}
+.rc-sub{margin:-6px 0 12px;color:var(--muted);font-size:14px;line-height:1.4}
+.rc-note{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface2);font-size:14px}
+.rc-h{margin:14px 0 2px;font-size:15px;font-weight:800}
+.rc-list{list-style:none;margin:0;padding:0}
+.rc-row{padding:12px 0;border-top:1px solid var(--line)}
+.rc-top{display:flex;gap:10px;align-items:center}
+.rc-name{flex:1;min-width:0;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);padding:0 12px;font:inherit;font-size:16px;font-weight:700;color:var(--text)}
+.rc-raw{font-size:12px;color:var(--muted);margin:6px 2px 0;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+.rc-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.rc-n{font-size:13px;color:var(--muted)}
+.rc-cat{height:34px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);color:var(--text);font:inherit;font-size:13px;padding:0 8px;max-width:190px}
+.seg.dest button{font-size:14px;padding:0 4px}
+.seg.dest button{background:var(--surface)}
+.seg.dest button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.tag.out{background:transparent;border:1.5px dashed var(--line);color:var(--muted);padding:1.5px 9px}
+.seg.dest.two{grid-template-columns:1fr 1fr}
+.rc-row.sel{margin:0 -10px;padding:12px 10px;background:var(--surface2);border-radius:14px;border-top-color:transparent}
+.rc-row.sel .rc-name{border-color:var(--accent)}
+.rc-foot{position:sticky;bottom:0;background:var(--surface);padding:12px 0 calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;border-top:1px solid var(--line);margin-top:10px}
+.rc-foot .btn:first-child{flex:1}
 </style>
 </head>
 <body>
@@ -210,7 +239,7 @@ ul{list-style:none;margin:0;padding:0}
     <div id="banner"></div>
 
     <div class="tools" id="tools">
-      <div class="searchrow"><input class="search" id="search" type="search" placeholder="Search the freezers" aria-label="Search"><button class="addbtn" data-a="add" aria-label="Add item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="searchrow"><input class="search" id="search" type="search" placeholder="Search the freezers" aria-label="Search"><button class="scanbtn" data-a="scan" aria-label="Scan a receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg></button><button class="addbtn" data-a="add" aria-label="Add item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
       <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
     </div>
 
@@ -230,6 +259,8 @@ ul{list-style:none;margin:0;padding:0}
 
     <div id="sheetHost"></div>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <input type="file" id="receiptFile" accept="image/*" multiple hidden>
+    <div class="busy" id="busy" hidden role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p id="busyText"></p></div>
   </div>
 </div>
 
@@ -244,6 +275,11 @@ try {
   const m = await import("./firebase-config.js");
   if (m && m.firebaseConfig) firebaseConfig = m.firebaseConfig;
 } catch (e) { /* file missing: the setup message is shown instead */ }
+let receiptApiUrl = "PASTE_WORKER_URL";
+try {
+  const rm = await import("./receipt-config.js");
+  if (rm && rm.receiptApiUrl) receiptApiUrl = rm.receiptApiUrl;
+} catch (e) { /* optional: receipt scanning stays off */ }
 
 /* ---------- constants and seed data ---------- */
 const CATS = ["Beef","Pork","Chicken","Seafood","Soups and sauces","Prepared and leftovers","Sides and veggies","Snacks and convenience","Treats","Other"];
@@ -631,7 +667,34 @@ function renderSheet() {
 }
 
 /* ---------- rendering ---------- */
-function matches(it) { return (cat === "All" || it.cat === cat) && it.name.toLowerCase().indexOf(q.trim().toLowerCase()) > -1; }
+function norm(t) { return String(t || "").toLowerCase().replace(/['\u2019`]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+function matches(it) { return cat === "All" || it.cat === cat; }
+
+/* Search looks at every item in both freezers, whatever tab you are on.
+   Every word you type has to appear in the name, note, or category. */
+function searchItems() {
+  var toks = norm(q).split(" ").filter(Boolean);
+  var first = toks[0] || "";
+  return state.items.filter(function (it) {
+    if (cat !== "All" && it.cat !== cat) return false;
+    var hay = norm(it.name + " " + it.note + " " + it.cat);
+    return toks.every(function (t) { return hay.indexOf(t) > -1; });
+  }).sort(function (a, b) {
+    var sa = (a.up + a.deep > 0 ? 0 : 4) + (norm(a.name).indexOf(first) === 0 ? 0 : 2);
+    var sb = (b.up + b.deep > 0 ? 0 : 4) + (norm(b.name).indexOf(first) === 0 ? 0 : 2);
+    return sa - sb || a.name.localeCompare(b.name);
+  });
+}
+
+function searchRow(it) {
+  var tags = "";
+  if (it.up > 0) tags += '<span class="tag up">Upstairs ' + it.up + " " + plural(it.unit, it.up) + (it.upP ? ", opened" : "") + "</span>";
+  if (it.deep > 0) tags += '<span class="tag">Deep freezer ' + it.deep + " " + plural(it.unit, it.deep) + (it.deepP ? ", opened" : "") + "</span>";
+  if (!it.up && !it.deep) tags = '<span class="tag out">None left</span>';
+  var sub = (EMOJI[it.cat] ? EMOJI[it.cat] + " " : "") + esc(it.cat) + (it.note ? ", " + esc(it.note) : "");
+  return '<li class="row"><div class="info">' + nameBtn(it) + '<div class="meta">' + tags + '</div><div class="meta"><span>' + sub + "</span></div></div>" +
+    '<button class="btn" data-a="use1" data-id="' + it.id + '" aria-label="Use one ' + esc(it.name) + '"' + (it.up + it.deep > 0 ? "" : " disabled") + ">Use 1</button></li>";
+}
 function groups(list) {
   return CATS.map(function (c) {
     return [c, list.filter(function (i) { return i.cat === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); })];
@@ -736,7 +799,8 @@ function renderList() {
   var tools = tab !== "log";
   $("tools").hidden = !tools;
   $("hint").hidden = !tools;
-  $("hint").textContent = tools ? HINTS[tab] : "";
+  var searching = tools && q.trim() !== "";
+  $("hint").textContent = searching ? "Searching both freezers. Clear the search to go back to the tabs." : (tools ? HINTS[tab] : "");
   $("bar").innerHTML = "";
 
   if (tab === "log") {
@@ -762,6 +826,14 @@ function renderList() {
         : '<button class="btn danger" data-a="resetask">Reset to starting list</button>') +
       "</div>" + (confirmReset ? '<p style="margin-top:10px">This replaces every count with the starting list.</p>' : "") + "</div></section>";
     $("list").innerHTML = h;
+    return;
+  }
+
+  if (searching) {
+    var found = searchItems();
+    $("list").innerHTML = found.length
+      ? '<section class="group"><h2>' + found.length + " result" + (found.length === 1 ? "" : "s") + ' for \u201C' + esc(q.trim()) + '\u201D</h2><ul class="card">' + found.map(searchRow).join("") + "</ul></section>"
+      : '<div class="empty">Nothing matches \u201C' + esc(q.trim()) + "\u201D" + (cat !== "All" ? " in " + esc(cat) : "") + ". Check the spelling, or tap + to add it.</div>";
     return;
   }
 
@@ -791,6 +863,180 @@ function render() {
   $("statMoveBtn").className = "stat" + (sm > 0 ? " hot" : "");
   $("banner").innerHTML = "";
   renderChips(); renderTabs(); renderList(); renderSync();
+}
+
+/* ---------- receipt scanner ---------- */
+var receipt = null;
+
+function setBusy(msg) {
+  var b = $("busy");
+  if (!msg) { b.hidden = true; return; }
+  $("busyText").textContent = msg;
+  b.hidden = false;
+}
+
+function loadImage(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () { URL.revokeObjectURL(url); res(img); };
+    img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("image")); };
+    img.src = url;
+  });
+}
+
+/* Shrinks a photo so it uploads fast. A very long receipt is cut into overlapping
+   sections so the small print stays readable. */
+async function prepImage(file) {
+  var img = await loadImage(file);
+  var W = img.naturalWidth, H = img.naturalHeight;
+  if (!W || !H) throw new Error("image");
+  var sc = Math.min(1, 1500 / W);
+  var w = Math.round(W * sc), h = Math.round(H * sc);
+  var maxChunk = Math.round(w * 1.7);
+  var chunks = [];
+  if (h <= maxChunk * 1.15) chunks.push([0, h]);
+  else {
+    var step = Math.round(maxChunk * 0.88);
+    for (var y = 0; y < h; y += step) {
+      chunks.push([y, Math.min(maxChunk, h - y)]);
+      if (y + maxChunk >= h) break;
+    }
+  }
+  return chunks.map(function (c) {
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = c[1];
+    var ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, c[1]);
+    ctx.drawImage(img, 0, c[0] / sc, W, c[1] / sc, 0, 0, w, c[1]);
+    return cv.toDataURL("image/jpeg", 0.85).split(",")[1];
+  });
+}
+
+function findByName(n) {
+  n = String(n || "").trim().toLowerCase();
+  if (!n) return undefined;
+  return state.items.filter(function (i) { return i.name.toLowerCase() === n; })[0];
+}
+
+async function scanReceipt(files) {
+  if (!receiptApiUrl || receiptApiUrl.indexOf("PASTE") === 0) { say("Receipt scanning isn't set up yet. See RECEIPT-SETUP.md."); return; }
+  if (!files.length || !state) return;
+  var images = [];
+  try {
+    setBusy("Preparing your photos\u2026");
+    for (var i = 0; i < files.length; i++) images = images.concat(await prepImage(files[i]));
+  } catch (e) { setBusy(); say("Could not open that photo. Try taking it again."); return; }
+  if (images.length > 6) { setBusy(); say("That is a lot of photos. Try one photo, or two for a very long receipt."); return; }
+
+  setBusy("Reading your receipt\u2026");
+  var ctl = new AbortController();
+  var to = setTimeout(function () { ctl.abort(); }, 75000);
+  try {
+    var token = await auth.currentUser.getIdToken();
+    var res = await fetch(receiptApiUrl, {
+      method: "POST",
+      signal: ctl.signal,
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({
+        images: images.map(function (d) { return { media_type: "image/jpeg", data: d }; }),
+        items: state.items.map(function (it) { return { name: it.name, category: it.cat, unit: it.unit }; })
+      })
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(data && data.error ? data.error : "Could not read the receipt (error " + res.status + ").");
+    openReceipt(data);
+  } catch (e) {
+    var m = e && e.name === "AbortError" ? "That took too long. Try again."
+      : e instanceof TypeError ? "Could not reach the receipt reader. Check your connection."
+      : (e && e.message) || "Could not read the receipt.";
+    say(String(m).slice(0, 170));
+  } finally { clearTimeout(to); setBusy(); }
+}
+
+function openReceipt(d) {
+  var rows = ((d && d.items) || []).map(function (it, k) {
+    var ex = findByName(it.match) || findByName(it.name);
+    return {
+      k: k,
+      raw: it.raw || "",
+      name: ex ? ex.name : (it.name || ""),
+      qty: Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1)),
+      cat: ex ? ex.cat : (CATS.indexOf(it.category) > -1 ? it.category : "Other"),
+      unit: ex ? ex.unit : (it.unit || ""),
+      note: ex ? "" : (it.note || ""),
+      dest: null
+    };
+  });
+  receipt = { store: (d && d.store) || "", date: (d && d.date) || "", notes: (d && d.notes) || "", rows: rows };
+  renderReceipt();
+}
+
+function closeReceipt() { receipt = null; $("sheetHost").innerHTML = ""; }
+
+function rcRow(x) {
+  var ex = findByName(x.name);
+  var opts = CATS.map(function (c) { return "<option" + (c === x.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("");
+  var seg = [["up", "Upstairs"], ["deep", "Deep freezer"]].map(function (p) {
+    return '<button data-a="rc-dest" data-k="' + x.k + '" data-d="' + p[0] + '" aria-pressed="' + (x.dest === p[0]) + '">' + p[1] + "</button>";
+  }).join("");
+  return '<li class="rc-row' + (x.dest ? " sel" : "") + '"><div class="rc-top"><input class="rc-name" type="text" data-rc-name="' + x.k + '" value="' + esc(x.name) + '" aria-label="Item name">' +
+    '<div class="stepper"><button data-a="rc-qty" data-k="' + x.k + '" data-d="-1" aria-label="Fewer"' + (x.qty <= 1 ? " disabled" : "") + '>\u2212</button><span class="qty">' + x.qty + '</span><button data-a="rc-qty" data-k="' + x.k + '" data-d="1" aria-label="More">+</button></div></div>' +
+    (x.raw ? '<div class="rc-raw">' + esc(x.raw) + "</div>" : "") +
+    '<div class="rc-meta">' +
+    (ex ? '<span class="tag">On your list: ' + ex.up + " upstairs, " + ex.deep + " deep</span>"
+        : '<span class="tag">New item</span><select class="rc-cat" data-rc-cat="' + x.k + '" aria-label="Category">' + opts + "</select>") +
+    (x.note ? '<span class="rc-n">' + esc(x.note) + "</span>" : "") + "</div>" +
+    '<div class="seg dest two" role="group" aria-label="Add to">' + seg + "</div></li>";
+}
+
+function renderReceipt() {
+  var host = $("sheetHost");
+  var old = host.querySelector(".sheet");
+  var top = old ? old.scrollTop : 0;
+  var r = receipt;
+  var picked = r.rows.filter(function (x) { return x.dest; }).length;
+  var head = [r.store, r.date].filter(Boolean).map(esc).join(", ");
+  var h = '<div class="overlay" data-a="rc-close"><div class="sheet tall" role="dialog" aria-modal="true" aria-label="Receipt review">' +
+    "<h3>Receipt review</h3>" +
+    '<p class="rc-sub">' + (head ? head + ". " : "") + "Nothing is added until you choose it. Tap <b>Upstairs</b> or <b>Deep freezer</b> on each item going in a freezer. Leave the rest alone.</p>" +
+    (r.notes ? '<p class="rc-note">' + esc(r.notes) + "</p>" : "");
+  if (!r.rows.length) {
+    h += '<div class="empty" style="margin:12px 0">No items were found. Try a brighter, flatter photo.</div>';
+  } else {
+    h += '<h4 class="rc-h">' + r.rows.length + " item" + (r.rows.length === 1 ? "" : "s") + " on this receipt, " + picked + " selected</h4>" +
+      '<ul class="rc-list">' + r.rows.map(rcRow).join("") + "</ul>";
+  }
+  h += '<div class="rc-foot"><button class="btn" data-a="rc-save"' + (picked ? "" : " disabled") + ">" + (picked ? "Add " + picked + " selected item" + (picked === 1 ? "" : "s") : "Select items to add") + '</button><button class="btn ghost" data-a="rc-close">Cancel</button></div></div></div>';
+  host.innerHTML = h;
+  var s = host.querySelector(".sheet");
+  if (s) s.scrollTop = top;
+}
+
+function applyReceipt() {
+  var plan = receipt.rows.filter(function (x) { return x.dest && x.name.trim(); }).map(function (x) {
+    return { name: x.name.trim(), cat: x.cat, unit: x.unit, note: x.note, qty: x.qty, loc: x.dest };
+  });
+  if (!plan.length) return;
+  var store = receipt.store;
+  mutate(function (c) {
+    plan.forEach(function (p) {
+      var ex = c.items.filter(function (i) { return i.name.toLowerCase() === p.name.toLowerCase(); })[0];
+      if (ex) {
+        ex[p.loc] += p.qty;
+        if (p.loc === "up") ex.alert = true;
+      } else {
+        c.items.push({ id: newId(), name: p.name, cat: p.cat, unit: p.unit, note: p.note,
+          up: p.loc === "up" ? p.qty : 0, deep: p.loc === "deep" ? p.qty : 0, upP: false, deepP: false,
+          thr: 1, alert: p.loc === "up", food: p.cat !== "Treats" && p.cat !== "Other" });
+      }
+    });
+    var names = plan.slice(0, 4).map(function (p) { return p.qty + " " + p.name; }).join(", ");
+    addLog(c, "Receipt" + (store ? " (" + store + ")" : "") + ": added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " - " + names + (plan.length > 4 ? ", and " + (plan.length - 4) + " more" : ""));
+  });
+  closeReceipt();
+  say("Added " + plan.length + " item" + (plan.length === 1 ? "" : "s") + " from your receipt");
 }
 
 /* ---------- sign in ---------- */
@@ -849,6 +1095,7 @@ document.addEventListener("click", function (e) {
   if (!el) return;
   var a = el.getAttribute("data-a"), id = el.getAttribute("data-id");
   if (a === "sheetclose") { if (e.target === el || el.tagName === "BUTTON") closeSheet(); return; }
+  if (a === "rc-close") { if (e.target === el || el.tagName === "BUTTON") closeReceipt(); return; }
   switch (a) {
     case "tab": tab = el.getAttribute("data-k"); confirmReset = false; render(); window.scrollTo(0, 0); break;
     case "chip": cat = el.getAttribute("data-c"); render(); break;
@@ -875,6 +1122,10 @@ document.addEventListener("click", function (e) {
     case "resetgo": resetAll(); break;
     case "export": exportBackup(); break;
     case "importbtn": $("importFile").click(); break;
+    case "scan": $("receiptFile").click(); break;
+    case "rc-dest": var rd = receipt.rows[+el.getAttribute("data-k")]; rd.dest = rd.dest === el.getAttribute("data-d") ? null : el.getAttribute("data-d"); renderReceipt(); break;
+    case "rc-qty": var rr = receipt.rows[+el.getAttribute("data-k")]; rr.qty = Math.max(1, Math.min(99, rr.qty + parseInt(el.getAttribute("data-d"), 10))); renderReceipt(); break;
+    case "rc-save": applyReceipt(); break;
     case "theme": setTheme(isDark() ? "light" : "dark"); break;
     case "setTheme": setTheme(el.getAttribute("data-m")); break;
     case "signout": signOut(auth); break;
@@ -887,7 +1138,27 @@ $("importFile").addEventListener("change", function (e) {
   if (f) importBackup(f);
   e.target.value = "";
 });
-document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sheet) closeSheet(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (receipt) closeReceipt(); else if (sheet) closeSheet(); } });
+$("receiptFile").addEventListener("change", function (e) {
+  var f = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = "";
+  if (f.length) scanReceipt(f);
+});
+document.addEventListener("input", function (e) {
+  var t = e.target;
+  if (receipt && t.hasAttribute && t.hasAttribute("data-rc-name")) receipt.rows[+t.getAttribute("data-rc-name")].name = t.value;
+});
+document.addEventListener("change", function (e) {
+  var t = e.target;
+  if (!receipt || !t.hasAttribute) return;
+  if (t.hasAttribute("data-rc-cat")) receipt.rows[+t.getAttribute("data-rc-cat")].cat = t.value;
+  else if (t.hasAttribute("data-rc-name")) {
+    var row = receipt.rows[+t.getAttribute("data-rc-name")];
+    row.name = t.value;
+    var ex = findByName(row.name);
+    if (ex) { row.cat = ex.cat; row.unit = ex.unit; }
+  }
+});
 renderThemeBtn();
 if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderThemeBtn); } catch (e) {} }
 </script>
